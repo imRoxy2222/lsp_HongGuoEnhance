@@ -11,7 +11,7 @@ import io.github.imroxy2222.lsp_hongguoenhance.Logger
  *
  * 双路径设计：
  * 1. 优先调用 app 剧评页使用的包装层（混淆类，包
- *    com.dragon.community.common.contentlist.content.comment 下的 h.e）——
+ *    混淆包 xh2 下的 l（xh2.l.a，7.4.7.32 重新混淆后定位）——
  *    它会自动填充 appID / complianceStatus，并在服务端返回业务错误时抛出
  *    带错误码的异常；包装类名可能随混淆映射变化，运行时按签名自动搜索。
  * 2. 兜底直接调用 CommentApiService.getCommentListRxJava(request)（保留名静态方法），
@@ -31,7 +31,7 @@ object CommentFetcher {
     private const val TAG = HookEntry.TAG
 
     /** 包装层所在包（混淆类名，扫描 a-z 定位）。 */
-    private const val WRAPPER_PKG = "com.dragon.community.common.contentlist.content.comment"
+    private const val WRAPPER_PKG = "xh2"
 
     /** 单次请求超时（毫秒）：超时后进入 fallback 路径或报错。 */
     private const val REQUEST_TIMEOUT_MS = 15_000L
@@ -150,7 +150,7 @@ object CommentFetcher {
         Logger.d("invoking wrapper method...")
         val single = method.invoke(null, request)
         // Single<CommentListData>.timeout(15s).blockingGet()
-        // 注意：h.e 返回的 Single 带 observeOn(mainThread)，响应需主线程派发，
+        // 注意：xh2.l.a 返回的 Single 带 observeOn(mainThread)，响应需主线程派发，
         // 主线程繁忙时 blockingGet 可能长时间挂起 —— 必须加超时，超时后走直连路径。
         val singleClz = single.javaClass
         val timed = singleClz
@@ -258,7 +258,7 @@ object CommentFetcher {
     /** 解析响应：命中用户配置过滤规则（默认含字数下限"第X季"/"更新"等）的评论被丢弃。 */
     private fun parsePage(response: Any): Page {
         // 两条路径的返回类型不同：
-        //   wrapper 路径 h.e(...)            -> Single<CommentListData>（已 map 解包）
+        //   wrapper 路径 xh2.l.a(...)        -> Single<CommentListData>（已 map 解包）
         //   direct  路径 getCommentListRxJava -> Observable<GetCommentListResponse>（需解开 .data）
         val isResponse = response.javaClass.name.endsWith("GetCommentListResponse")
         if (isResponse) dumpDiagnostics(response)

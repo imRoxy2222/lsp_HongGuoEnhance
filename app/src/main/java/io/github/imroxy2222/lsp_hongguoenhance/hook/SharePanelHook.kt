@@ -15,7 +15,7 @@ import java.lang.ref.WeakReference
  * 的点击最终都会汇聚到：
  *
  *   com.dragon.read.component.biz.api.NsShareProxy#showShortSeriesSharePanel(
- *       Activity, ek2.o, ISharePanel, lm3.g)
+ *       Activity, di3.v, ISharePanel, lv4.d)
  *
  * 相比 hook View.OnClickListener（受 debounceClick 封装、lambda 混淆影响），
  * 在该汇聚点拦截可以稳定覆盖两个入口，且不调用 proceed() 即可完全替换
@@ -49,24 +49,17 @@ object SharePanelHook {
             }.getOrNull()
             val sharePanelCls =
                 cl.loadClass("com.bytedance.ug.sdk.share.impl.ui.panel.ISharePanel")
-            val lm3g = cl.loadClass("lm3.g")
+            val lm3g = cl.loadClass("lv4.d")
             val method = proxyCls.getDeclaredMethod(
                 "showShortSeriesSharePanel",
-                Activity::class.java, cl.loadClass("ek2.o"), sharePanelCls, lm3g
+                Activity::class.java, cl.loadClass("di3.v"), sharePanelCls, lm3g
             )
             xposed.hook(method).intercept { chain ->
                 val activity = chain.getArg(0) as? Activity
                 if (activity != null) {
-                    // 信息流主页的分享按钮与播放页同构（同 id hq0，UI 已替换为 AI总结），
-                    // 但 AI 总结需进入剧集才能确定目标剧：仅 Toast 提示，
-                    // 不弹词条页（SeriesIdHolder 可能残留其他剧的 id）、也不放行原分享面板
+                    // 信息流主页的分享按钮：放行原分享面板（不拦截、不弹词条页）
                     if (mainFragmentCls != null && mainFragmentCls.isInstance(activity)) {
-                        activity.runOnUiThread {
-                            android.widget.Toast.makeText(
-                                activity, "需要进入剧集内才能触发AI总结", android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        return@intercept null
+                        return@intercept chain.proceed()
                     }
                     if (shortSeriesCls.isInstance(activity)) {
                     lastShareActivity = WeakReference(activity)
@@ -84,7 +77,7 @@ object SharePanelHook {
                     )
                     if (!seriesId.isNullOrEmpty()) {
                         SeriesIdHolder.update(seriesId)
-                        // 无感兜底：分享模型 ek2.o 的字段 f（ctor 第 6 参）= VideoDetailModel
+                        // 无感兜底：分享模型 di3.v 的字段 f（ctor 第 6 参）= VideoDetailModel
                         // 的 getEpisodesTitle()，实际存的是剧名（series_title）。
                         // 仅在剧名尚缺时启用，字段名不符则静默跳过。
                         if (SeriesIdHolder.nameOf(seriesId) == null) {
@@ -120,12 +113,12 @@ object SharePanelHook {
     }
 
     /**
-     * 分享模型 ek2.o 的构造函数：第一个参数为 seriesId。
+     * 分享模型 di3.v 的构造函数：第一个参数为 seriesId。
      * 构造完成后把实例与 seriesId 绑定，供分享面板 hook 查询。
      */
     private fun hookShareModelCtor(xposed: XposedInterface, cl: ClassLoader) {
         try {
-            val modelCls = cl.loadClass("ek2.o")
+            val modelCls = cl.loadClass("di3.v")
             for (ctor in modelCls.declaredConstructors) {
                 val params = ctor.parameterTypes
                 if (params.isNotEmpty() && params[0] == String::class.java) {
@@ -291,7 +284,7 @@ object SharePanelHook {
     }
 }
 
-/** ek2.o 实例 → seriesId 的弱引用绑定表。 */
+/** di3.v 实例 → seriesId 的弱引用绑定表。 */
 object ShareModelStore {
     private val map = java.util.Collections.synchronizedMap(
         java.util.WeakHashMap<Any, String>()
